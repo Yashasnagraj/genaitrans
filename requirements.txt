@@ -1,0 +1,20 @@
+# Video Transitions Library Requirements
+
+# Core dependencies
+numpy>=1.21.0
+opencv-python>=4.5.0
+opencv-contrib-python>=4.5.0
+
+# Video processing
+moviepy>=1.0.3
+imageio>=2.9.0
+imageio-ffmpeg>=0.4.5
+
+# Optional for GPU acceleration (NVIDIA only)
+# Uncomment if you have CUDA support
+# opencv-python-headless[cuda]
+
+# Development dependencies (optional)
+# pytest>=7.0.0
+# black>=22.0.0
+# flake8>=4.0.0

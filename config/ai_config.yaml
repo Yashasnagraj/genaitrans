@@ -1,0 +1,208 @@
+# AI Video Transitions Configuration File
+# Customize AI model settings and transition parameters
+
+# Global AI Settings
+ai:
+  # Enable/disable AI features globally
+  enabled: true
+
+  # Default device for AI inference
+  # Options: 'auto', 'cpu', 'cuda', 'mps'
+  device: 'auto'
+
+  # Cache directory for AI-generated content
+  cache_dir: './ai_cache'
+  cache_enabled: true
+  cache_max_size_gb: 10
+
+  # Fallback to non-AI transitions on error
+  fallback_on_error: true
+
+  # Verbose logging for debugging
+  verbose: false
+
+# Model Settings
+models:
+  # Diffusion models for seamless blending
+  diffusion:
+    enabled: true
+    model_id: 'stabilityai/stable-diffusion-2-1'
+    # Options: 'small', 'medium', 'large'
+    model_size: 'medium'
+    # Inference steps (higher = better quality, slower)
+    inference_steps: 20
+    # Guidance scale for generation
+    guidance_scale: 7.5
+    # Use float16 for faster inference
+    use_fp16: true
+
+  # Depth estimation models
+  depth:
+    enabled: true
+    # Options: 'midas', 'dpt', 'zoe'
+    model_type: 'midas'
+    # Model variant
+    model_variant: 'DPT_Large'
+    # Preprocessing
+    normalize_depth: true
+
+  # Optical flow models
+  optical_flow:
+    enabled: true
+    # Options: 'farneback', 'raft', 'flownet'
+    method: 'farneback'
+    # Flow parameters
+    pyr_scale: 0.5
+    levels: 3
+    winsize: 15
+    iterations: 3
+
+  # Super-resolution models
+  super_resolution:
+    enabled: true
+    # Options: 'esrgan', 'real-esrgan', 'edsr'
+    model_type: 'esrgan'
+    # Scale factor
+    scale: 4
+    # Tile size for memory efficiency
+    tile_size: 256
+    # Overlap between tiles
+    tile_overlap: 16
+
+  # Segmentation models
+  segmentation:
+    enabled: true
+    # Options: 'sam', 'mask2former', 'deeplab'
+    model_type: 'sam'
+    # Model checkpoint
+    checkpoint: 'sam_vit_h_4b8939.pth'
+    # Confidence threshold
+    confidence_threshold: 0.7
+
+  # Face detection and morphing
+  face:
+    enabled: true
+    # Options: 'mediapipe', 'dlib', 'opencv'
+    detector: 'mediapipe'
+    # Maximum faces to detect
+    max_faces: 2
+    # Minimum detection confidence
+    min_confidence: 0.5
+    # Enable landmark detection
+    use_landmarks: true
+
+# Transition-specific settings
+transitions:
+  # Depth-based transitions
+  depth_peel:
+    max_shift: 150
+    depth_method: 'gradient'  # 'gradient', 'center', 'edges', 'ai'
+    direction: 'left'  # 'left', 'right', 'up', 'down', 'outward', 'inward'
+    use_motion_blur: true
+    depth_threshold: null
+
+  depth_warp:
+    warp_intensity: 0.3
+    perspective_effect: true
+    depth_method: 'gradient'
+
+  depth_parallax:
+    num_layers: 3
+    max_shift: 100
+    direction: 'left'
+
+  # AI seamless blend
+  ai_seamless_blend:
+    model_type: 'optical_flow'  # 'optical_flow', 'diffusion'
+    num_frames: 30
+    interpolation_method: 'slerp'  # 'slerp', 'linear'
+    cache_frames: true
+
+  ai_morph:
+    morph_type: 'face'  # 'face', 'object', 'semantic'
+    detection_confidence: 0.5
+    smooth_factor: 0.8
+    use_delaunay: true
+
+  ai_style_transfer:
+    style: 'artistic'  # 'artistic', 'sketch', 'watercolor', 'oil'
+    style_strength: 1.0
+    preserve_content: 0.7
+    iterations: 10
+
+  # AI-enhanced zoom
+  ai_zoom_super_res:
+    max_scale: 4.0
+    sr_model: 'esrgan'
+    blur_samples: 8
+    use_cache: true
+
+  ai_zoom_depth_aware:
+    depth_method: 'gradient'
+    num_layers: 4
+    max_scale: 3.0
+    parallax_strength: 1.0
+
+  # AI-enhanced blur
+  ai_blur_depth:
+    depth_method: 'gradient'
+    max_blur: 30
+    focus_range: [0.3, 0.7]
+    blur_falloff: 2.0
+    add_bokeh: true
+
+  ai_blur_motion:
+    motion_model: 'optical_flow'
+    max_blur_length: 50
+    samples: 10
+    adaptive_blur: true
+
+# Performance settings
+performance:
+  # Batch processing
+  batch_size: 4
+
+  # Multi-threading
+  num_threads: 4
+
+  # GPU memory management
+  gpu_memory_fraction: 0.8
+
+  # Preprocessing
+  preprocess_async: true
+
+  # Frame buffer size
+  frame_buffer: 10
+
+# Quality presets
+presets:
+  fast:
+    models:
+      diffusion:
+        inference_steps: 10
+      super_resolution:
+        scale: 2
+    performance:
+      batch_size: 8
+
+  balanced:
+    models:
+      diffusion:
+        inference_steps: 20
+      super_resolution:
+        scale: 4
+    performance:
+      batch_size: 4
+
+  quality:
+    models:
+      diffusion:
+        inference_steps: 50
+      super_resolution:
+        scale: 4
+        tile_size: 512
+    performance:
+      batch_size: 2
+
+# Default preset
+default_preset: 'balanced'

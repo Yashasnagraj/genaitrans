@@ -1,0 +1,5 @@
+IdeaProjects/
+nul
+__pycache__/
+*.log
+target/
