@@ -12,6 +12,265 @@ from .utils import (
 )
 
 
+def broadcast_ease(t):
+    """Broadcast-style cubic ease-in-out with sticky start/pop end"""
+    if t < 0.05:
+        return 0.2 * t  # Sticky start
+    elif t > 0.95:
+        return 0.95 + (t - 0.95) * 3  # Pop finish
+    else:
+        # Smooth cubic in middle
+        t_adj = (t - 0.05) / 0.9
+        return 0.01 + 0.94 * (3 * t_adj**2 - 2 * t_adj**3)
+
+
+def compute_speed(t):
+    """Compute instantaneous speed for adaptive feathering"""
+    dt = 0.01
+    if t + dt > 1.0:
+        return abs(broadcast_ease(t) - broadcast_ease(t - dt)) / dt
+    else:
+        return abs(broadcast_ease(t + dt) - broadcast_ease(t)) / dt
+
+
+def create_soft_mask(position, feather, direction, frame_shape):
+    """Create gradient mask with soft edges - smooth gradient across feather distance"""
+    h, w = frame_shape[:2]
+    mask = np.zeros((h, w), dtype=np.float32)
+    
+    feather = max(1, int(feather))  # Ensure minimum feather
+    
+    if direction in ['left_to_right', 'lr']:
+        # Horizontal swipe
+        split_pos = int(w * position)
+        
+        # Left side (frame A visible)
+        mask[:, :max(0, split_pos - feather)] = 0.0
+        
+        # Right side (frame B visible) 
+        mask[:, min(w, split_pos + feather):] = 1.0
+        
+        # Gradient in between
+        for x in range(max(0, split_pos - feather), min(w, split_pos + feather)):
+            progress = (x - (split_pos - feather)) / (2 * feather)
+            mask[:, x] = np.clip(progress, 0, 1)
+    
+    elif direction in ['right_to_left', 'rl']:
+        # Horizontal swipe (reversed)
+        split_pos = int(w * (1.0 - position))
+        
+        mask[:, :max(0, split_pos - feather)] = 1.0
+        mask[:, min(w, split_pos + feather):] = 0.0
+        
+        for x in range(max(0, split_pos - feather), min(w, split_pos + feather)):
+            progress = 1.0 - (x - (split_pos - feather)) / (2 * feather)
+            mask[:, x] = np.clip(progress, 0, 1)
+    
+    elif direction in ['top_to_bottom', 'tb']:
+        # Vertical swipe
+        split_pos = int(h * position)
+        
+        mask[:max(0, split_pos - feather), :] = 0.0
+        mask[min(h, split_pos + feather):, :] = 1.0
+        
+        for y in range(max(0, split_pos - feather), min(h, split_pos + feather)):
+            progress = (y - (split_pos - feather)) / (2 * feather)
+            mask[y, :] = np.clip(progress, 0, 1)
+    
+    elif direction in ['bottom_to_top', 'bt']:
+        # Vertical swipe (reversed)
+        split_pos = int(h * (1.0 - position))
+        
+        mask[:max(0, split_pos - feather), :] = 1.0
+        mask[min(h, split_pos + feather):, :] = 0.0
+        
+        for y in range(max(0, split_pos - feather), min(h, split_pos + feather)):
+            progress = 1.0 - (y - (split_pos - feather)) / (2 * feather)
+            mask[y, :] = np.clip(progress, 0, 1)
+    
+    return mask
+
+
+def add_edge_highlight(mask, intensity=0.3):
+    """Add subtle white/bright edge glow on leading edge"""
+    if intensity <= 0:
+        return mask
+    
+    # Find edges in mask
+    kernel = np.array([[-1, -1, -1], [-1, 8, -1], [-1, -1, -1]])
+    edges = cv2.filter2D(mask, -1, kernel)
+    edges = np.abs(edges)
+    
+    # Normalize and threshold edges
+    edges = np.clip(edges, 0, 1)
+    
+    # Create glow by dilating and blurring edges
+    glow = cv2.dilate(edges, np.ones((3, 3), np.uint8))
+    glow = cv2.GaussianBlur(glow, (5, 5), 1.5)
+    
+    # Add glow to mask
+    highlighted = mask + glow * intensity
+    return np.clip(highlighted, 0, 1)
+
+
+def scale_for_depth(frame, scale_factor, center=None):
+    """Scale frame for depth parallax effect"""
+    if abs(scale_factor - 1.0) < 0.001:
+        return frame
+    
+    h, w = frame.shape[:2]
+    if center is None:
+        center = (w // 2, h // 2)
+    
+    # Create scaling matrix
+    M = cv2.getRotationMatrix2D(center, 0, scale_factor)
+    
+    # Apply scaling
+    scaled = cv2.warpAffine(frame, M, (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101)
+    
+    return scaled
+
+
+def edge_motion_blur(frame, mask, direction, blur_amount=5):
+    """Add motion blur to moving edge during fast motion"""
+    if blur_amount < 1:
+        return frame
+    
+    # Create directional blur kernel
+    if direction in ['left_to_right', 'right_to_left']:
+        # Horizontal blur
+        kernel_size = min(21, int(blur_amount * 2) | 1)  # Ensure odd
+        kernel = np.zeros((1, kernel_size))
+        kernel[0, :] = 1.0 / kernel_size
+    else:
+        # Vertical blur
+        kernel_size = min(21, int(blur_amount * 2) | 1)
+        kernel = np.zeros((kernel_size, 1))
+        kernel[:, 0] = 1.0 / kernel_size
+    
+    # Apply blur
+    blurred = cv2.filter2D(frame, -1, kernel)
+    
+    # Only apply blur near mask edges
+    edge_mask = cv2.Canny((mask * 255).astype(np.uint8), 50, 150) / 255.0
+    edge_mask = cv2.dilate(edge_mask, np.ones((5, 5), np.uint8))
+    edge_mask = cv2.GaussianBlur(edge_mask, (9, 9), 2)
+    
+    # Blend blurred and original based on edge proximity
+    if len(edge_mask.shape) == 2:
+        edge_mask = np.stack([edge_mask, edge_mask, edge_mask], axis=2)
+    
+    result = frame * (1 - edge_mask) + blurred * edge_mask
+    
+    return result.astype(np.uint8)
+
+
+def adjust_exposure(frame, t):
+    """Adjust exposure simulating 'light following the wipe'"""
+    # Subtle exposure shift
+    if t < 0.3:
+        # Outgoing frame: darken slightly
+        exposure_factor = 1.0 - 0.05 * (t / 0.3)
+    elif t > 0.7:
+        # Incoming frame: brighten initially, then normalize
+        norm_t = (t - 0.7) / 0.3
+        exposure_factor = 1.05 - 0.05 * norm_t
+    else:
+        exposure_factor = 1.0
+    
+    adjusted = frame.astype(np.float32) * exposure_factor
+    return np.clip(adjusted, 0, 255).astype(np.uint8)
+
+
+def enhanced_swipe(frame_a, frame_b, progress,
+                   direction='left_to_right',
+                   speed='medium',
+                   style='broadcast',
+                   edge_style='soft',
+                   depth_parallax=True,
+                   edge_color=None,
+                   motion_blur_quality='medium'):
+    """
+    Enhanced Swipe transition with broadcast-quality features
+    
+    Args:
+        frame_a: First frame (numpy array BGR)
+        frame_b: Second frame (numpy array BGR)
+        progress: Transition progress (0.0 to 1.0)
+        direction: Swipe direction ('left_to_right', 'right_to_left', 'top_to_bottom', 'bottom_to_top')
+        speed: Speed setting ('slow', 'medium', 'fast')
+        style: Transition style ('broadcast', 'paper', 'digital')
+        edge_style: Edge treatment ('soft', 'glowing', 'shadowed')
+        depth_parallax: Enable 3D depth effect
+        edge_color: Color for edge highlight (None = white)
+        motion_blur_quality: Quality of motion blur ('low', 'medium', 'high')
+    
+    Returns:
+        Blended frame with enhanced swipe effect
+    """
+    # Apply broadcast easing
+    position = broadcast_ease(clamp01(progress))
+    
+    # Compute current speed for adaptive feathering
+    current_speed = compute_speed(clamp01(progress))
+    
+    # Adaptive edge feathering (faster motion = less feather)
+    base_feather = 30
+    speed_multipliers = {'slow': 1.5, 'medium': 1.0, 'fast': 0.7}
+    speed_mult = speed_multipliers.get(speed, 1.0)
+    
+    edge_feather = max(5, int(base_feather * speed_mult / (1 + current_speed * 2)))
+    
+    h, w = frame_a.shape[:2]
+    center = (w // 2, h // 2)
+    
+    # Apply depth scaling for 3D effect
+    if depth_parallax:
+        # Outgoing frame: slight zoom out
+        scale_a = 1.0 - progress * 0.03  # 97% at end
+        frame_a_scaled = scale_for_depth(frame_a, scale_a, center)
+        
+        # Incoming frame: slight zoom in → normal
+        scale_b = 1.03 - progress * 0.03  # 103% → 100%
+        frame_b_scaled = scale_for_depth(frame_b, scale_b, center)
+    else:
+        frame_a_scaled = frame_a
+        frame_b_scaled = frame_b
+    
+    # Create soft edge mask
+    mask = create_soft_mask(position, edge_feather, direction, frame_a.shape)
+    
+    # Add edge glow/highlight
+    if edge_style in ['glowing', 'soft']:
+        mask_with_glow = add_edge_highlight(mask, intensity=0.3)
+    elif edge_style == 'shadowed':
+        # Add shadow effect (invert glow)
+        mask_with_glow = add_edge_highlight(1.0 - mask, intensity=0.2)
+        mask_with_glow = 1.0 - mask_with_glow
+    else:
+        mask_with_glow = mask
+    
+    # Composite frames
+    if len(mask_with_glow.shape) == 2:
+        mask_with_glow = np.stack([mask_with_glow, mask_with_glow, mask_with_glow], axis=2)
+    
+    result = frame_a_scaled.astype(np.float32) * (1 - mask_with_glow) + frame_b_scaled.astype(np.float32) * mask_with_glow
+    result = result.astype(np.uint8)
+    
+    # Add motion blur to moving edge during fast motion
+    if 0.3 < progress < 0.7 and current_speed > 0.5:
+        blur_amount = min(15, current_speed * 10)
+        quality_multipliers = {'low': 0.5, 'medium': 1.0, 'high': 1.5}
+        blur_amount *= quality_multipliers.get(motion_blur_quality, 1.0)
+        
+        result = edge_motion_blur(result, mask, direction, blur_amount)
+    
+    # Apply exposure adjustments
+    result = adjust_exposure(result, progress)
+    
+    return result
+
+
 def swipe(frame_a, frame_b, progress,
           direction='left_to_right',
           ease_type='cubic',

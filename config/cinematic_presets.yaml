@@ -1,0 +1,146 @@
+# Cinematic Transition Presets Configuration
+# Professional-grade settings for different visual styles
+
+cinematic_presets:
+  
+  # Marvel/Action Movie Style
+  action_hero:
+    whip_pan:
+      strength: 2.0
+      camera_shake: true
+      chromatic_aberration: true
+      blur_samples: 16
+      blur_intensity: 200.0
+    flash:
+      intensity: 1.2
+      fade_curve: 'cinematic'
+      exposure_adaptation: true
+      color_temperature_shift: true
+    zoom:
+      lens_breathing: true
+      depth_of_field: true
+      vignetting: 0.3
+    
+  # Documentary/Natural Style  
+  documentary:
+    whip_pan:
+      strength: 1.2
+      camera_shake: true
+      chromatic_aberration: false
+      blur_samples: 12
+      blur_intensity: 120.0
+    flash:
+      intensity: 0.8
+      fade_curve: 'smooth'
+      exposure_adaptation: true
+      color_temperature_shift: false
+    zoom:
+      lens_breathing: false
+      depth_of_field: false
+      vignetting: 0.1
+      
+  # Music Video Style
+  music_video:
+    whip_pan:
+      strength: 2.5
+      camera_shake: true
+      chromatic_aberration: true
+      blur_samples: 20
+      blur_intensity: 250.0
+    flash:
+      intensity: 1.5
+      fade_curve: 'sharp'
+      exposure_adaptation: false
+      color_temperature_shift: true
+    zoom:
+      lens_breathing: true
+      depth_of_field: true
+      vignetting: 0.4
+      
+  # Commercial/Corporate Style
+  commercial:
+    whip_pan:
+      strength: 1.5
+      camera_shake: false
+      chromatic_aberration: false
+      blur_samples: 10
+      blur_intensity: 100.0
+    flash:
+      intensity: 0.9
+      fade_curve: 'cinematic'
+      exposure_adaptation: true
+      color_temperature_shift: false
+    zoom:
+      lens_breathing: false
+      depth_of_field: true
+      vignetting: 0.2
+      
+  # Indie Film Style
+  indie_film:
+    whip_pan:
+      strength: 1.8
+      camera_shake: true
+      chromatic_aberration: true
+      blur_samples: 14
+      blur_intensity: 180.0
+      film_grain: 0.15
+    flash:
+      intensity: 1.0
+      fade_curve: 'cinematic'
+      exposure_adaptation: true
+      color_temperature_shift: true
+      film_grain: 0.12
+    zoom:
+      lens_breathing: true
+      depth_of_field: true
+      vignetting: 0.25
+      film_grain: 0.10
+
+# Performance presets for different quality/speed trade-offs
+performance_presets:
+  
+  # Real-time preview (fastest)
+  preview:
+    blur_samples: 6
+    motion_blur_quality: 'low'
+    chromatic_aberration: false
+    film_grain: false
+    vignetting: false
+    
+  # Balanced (good quality, reasonable speed)
+  balanced:
+    blur_samples: 12
+    motion_blur_quality: 'medium'
+    chromatic_aberration: true
+    film_grain: true
+    vignetting: true
+    
+  # Maximum quality (slowest, best output)
+  ultra:
+    blur_samples: 24
+    motion_blur_quality: 'high'
+    chromatic_aberration: true
+    film_grain: true
+    vignetting: true
+    anti_aliasing: true
+    
+# Target platforms optimization
+platform_presets:
+  
+  youtube:
+    codec: 'h264'
+    bitrate: '8M'
+    color_space: 'rec709'
+    pre_sharpen: true
+    
+  instagram:
+    codec: 'h264'
+    bitrate: '5M'
+    color_space: 'srgb'
+    mobile_optimized: true
+    
+  cinema:
+    codec: 'prores'
+    bitrate: '50M'
+    color_space: 'rec2020'
+    hdr_support: true

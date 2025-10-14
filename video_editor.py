@@ -31,6 +31,7 @@ TRANSITION_EFFECTS = {
     
     # Flash variations
     "Flash": T.flash,
+    "EnhancedFlash": T.enhanced_flash,
     "FlashExposure": T.flash_with_exposure,
     "StrobeFlash": T.strobe_flash,
     "ColoredFlash": T.colored_flash,
@@ -40,6 +41,13 @@ TRANSITION_EFFECTS = {
     "SwipeRL": lambda a, b, p: T.swipe(a, b, p, 'right_to_left'),
     "SwipeTB": lambda a, b, p: T.swipe(a, b, p, 'top_to_bottom'),
     "SwipeBT": lambda a, b, p: T.swipe(a, b, p, 'bottom_to_top'),
+    
+    # Enhanced Swipe variations (broadcast quality)
+    "EnhancedSwipeLR": lambda a, b, p: T.enhanced_swipe(a, b, p, 'left_to_right'),
+    "EnhancedSwipeRL": lambda a, b, p: T.enhanced_swipe(a, b, p, 'right_to_left'),
+    "EnhancedSwipeTB": lambda a, b, p: T.enhanced_swipe(a, b, p, 'top_to_bottom'),
+    "EnhancedSwipeBT": lambda a, b, p: T.enhanced_swipe(a, b, p, 'bottom_to_top'),
+    
     "DiagonalSwipe": T.diagonal_swipe,
     "CurtainSwipe": T.curtain_swipe,
     "IrisSwipe": T.iris_swipe,
@@ -125,15 +133,19 @@ def create_transition_clip(clip_a, clip_b, effect_name, duration, **kwargs):
         # Frame B from the beginning of clip B
         frame_b = clip_b.get_frame(t)
         
-        # Convert from RGB float (MoviePy) to BGR uint8 (OpenCV)
-        frame_a_bgr = (frame_a * 255).astype(np.uint8)[:, :, ::-1]
-        frame_b_bgr = (frame_b * 255).astype(np.uint8)[:, :, ::-1]
+        # MoviePy frames are already uint8 in RGB format, convert to BGR for OpenCV
+        frame_a_bgr = frame_a[:, :, ::-1]  # RGB to BGR
+        frame_b_bgr = frame_b[:, :, ::-1]  # RGB to BGR
         
         # Apply transition
         result_bgr = transition_func(frame_a_bgr, frame_b_bgr, progress, **kwargs)
         
-        # Convert back to RGB float for MoviePy
-        result_rgb = result_bgr[:, :, ::-1].astype(np.float64) / 255.0
+        # Convert back to RGB for MoviePy and ensure correct data type
+        result_rgb = result_bgr[:, :, ::-1]  # BGR to RGB
+        
+        # Ensure result is in the correct format for MoviePy
+        if result_rgb.dtype != np.uint8:
+            result_rgb = np.clip(result_rgb, 0, 255).astype(np.uint8)
         
         return result_rgb
     
@@ -149,8 +161,8 @@ def create_transition_clip(clip_a, clip_b, effect_name, duration, **kwargs):
         except ImportError:
             from moviepy.audio.fx.audio_fadein import audio_fadein
             from moviepy.audio.fx.audio_fadeout import audio_fadeout
-        audio_a = clip_a.audio.subclipped(clip_a.duration - duration, clip_a.duration)
-        audio_b = clip_b.audio.subclipped(0, duration)
+        audio_a = clip_a.audio.subclip(clip_a.duration - duration, clip_a.duration)
+        audio_b = clip_b.audio.subclip(0, duration)
         audio_a = audio_fadeout(audio_a, duration)
         audio_b = audio_fadein(audio_b, duration)
         transition_clip = transition_clip.set_audio(audio_b)  # Or mix both
@@ -193,7 +205,7 @@ def stitch_videos(video_files, transitions, output_file,
         if i == 0:
             # First clip - trim end for transition
             if len(clips) > 1:
-                clip = clips[i].subclipped(0, clips[i].duration - trans_duration)
+                clip = clips[i].subclip(0, clips[i].duration - trans_duration)
             else:
                 clip = clips[i]
             output_clips.append(clip)
@@ -207,7 +219,7 @@ def stitch_videos(video_files, transitions, output_file,
             )
             output_clips.append(transition)
             
-            clip = clips[i].subclipped(trans_duration, clips[i].duration)
+            clip = clips[i].subclip(trans_duration, clips[i].duration)
             output_clips.append(clip)
         
         else:
@@ -219,7 +231,7 @@ def stitch_videos(video_files, transitions, output_file,
             )
             output_clips.append(transition)
             
-            clip = clips[i].subclipped(trans_duration, clips[i].duration - trans_duration)
+            clip = clips[i].subclip(trans_duration, clips[i].duration - trans_duration)
             output_clips.append(clip)
     
     print(f"Concatenating {len(output_clips)} clips...")
@@ -261,14 +273,14 @@ def preview_transition(video1, video2, transition, duration=1.0, preview_file="p
     # Get last 2 seconds of clip1 and first 2 seconds of clip2
     preview_duration = 2.0
     
-    clip1_segment = clip1.subclipped(
+    clip1_segment = clip1.subclip(
         max(0, clip1.duration - preview_duration - duration),
         clip1.duration - duration
     )
     
     transition_clip = create_transition_clip(clip1, clip2, transition, duration)
     
-    clip2_segment = clip2.subclipped(
+    clip2_segment = clip2.subclip(
         duration,
         min(clip2.duration, duration + preview_duration)
     )
