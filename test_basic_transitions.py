@@ -10,11 +10,11 @@ from video_editor import apply_single_transition
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 # Input videos
-VIDEO_1 = r"C:\Users\yashr\OneDrive\Desktop\SAM_PYTRANS\edge2.mp4"
-VIDEO_2 = r"C:\Users\yashr\OneDrive\Desktop\SAM_PYTRANS\test_transitions\zoom_test.mp4"
+VIDEO_1 = "test_clip1.mp4"
+VIDEO_2 = "test_clip2.mp4"
 
 # Output directory
-OUTPUT_DIR = r"C:\Users\yashr\OneDrive\Desktop\SAM_PYTRANS\gen_ai_output"
+OUTPUT_DIR = "gen_ai_output"
 
 # Ensure output directory exists
 os.makedirs(OUTPUT_DIR, exist_ok=True)

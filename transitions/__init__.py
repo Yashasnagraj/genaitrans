@@ -12,6 +12,7 @@ from .whip_pan import (
 
 from .flash import (
     flash,
+    enhanced_flash,
     flash_with_exposure,
     strobe_flash,
     colored_flash,
@@ -20,6 +21,7 @@ from .flash import (
 
 from .swipe import (
     swipe,
+    enhanced_swipe,
     diagonal_swipe,
     curtain_swipe,
     iris_swipe,
@@ -155,6 +157,27 @@ __all__ = [
     'lens_blur_transition',
     'spiral_blur_transition',
     'create_blur_sequence',
+    
+    # AI Depth Transitions
+    'depth_peel_transition',
+    'depth_warp_transition',
+    'depth_parallax_transition',
+    'estimate_depth_map',
+    'load_depth_map',
+    
+    # AI Seamless Blend
+    'ai_seamless_blend',
+    'ai_morph_transition',
+    'ai_style_transfer',
+    'AITransitionSequence',
+    
+    # AI Enhanced Zoom
+    'ai_zoom_super_resolution',
+    'ai_zoom_depth_aware',
+    
+    # AI Enhanced Blur
+    'ai_blur_depth_based',
+    'ai_blur_motion_predicted',
     
     # Utils
     'ease_in_cubic',
